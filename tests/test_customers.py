@@ -89,3 +89,37 @@ def test_segment_labels_cover_every_segment(sales):
         assert segment_label(name, "fr") == texts["fr"]
         assert segment_label(name, "xx") == texts["fr"]
     assert segment_label("Other", "fr") == "Other"
+
+
+def test_same_day_orders_count_as_one_visit_for_churn():
+    # A bought twice on the same day, B weekly. Two same-day orders are one visit, so
+    # A has no measured rhythm (population median used), not a 0-day gap that would
+    # flag a normal 14-day silence as high churn risk.
+    df = pd.DataFrame({
+        "customer_id": ["A", "A", "B", "B", "B", "C"],
+        "date": ["2026-01-01", "2026-01-01", "2026-01-01", "2026-01-08", "2026-01-15",
+                 "2026-01-10"],
+        "amount": [10.0] * 6,
+        "order_id": [1, 2, 3, 4, 5, 6],
+    })
+    table = customer_table(df)
+    assert table.loc["A", "frequency"] == 2  # still two orders for RFM
+    assert table.loc["A", "purchase_days"] == 1
+    assert pd.isna(table.loc["A", "typical_gap_days"])
+    assert table.loc["B", "typical_gap_days"] == pytest.approx(7.0)
+
+    report = churn_risk(df)
+    assert report.scores.loc["A", "expected_gap_days"] == pytest.approx(7.0)
+    assert report.scores.loc["A", "risk_level"] != "high"
+    assert "A" not in report.high_risk
+
+
+def test_typical_gap_uses_distinct_purchase_days():
+    # Orders on days 0, 0, 10 and 20: rhythm is 10 days, not 20 / 3.
+    df = pd.DataFrame({
+        "customer_id": ["A"] * 4,
+        "date": ["2026-01-01", "2026-01-01", "2026-01-11", "2026-01-21"],
+        "amount": [5.0] * 4,
+        "order_id": [1, 2, 3, 4],
+    })
+    assert customer_table(df).loc["A", "typical_gap_days"] == pytest.approx(10.0)

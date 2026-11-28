@@ -143,6 +143,7 @@ COLUMN_LABELS: dict[str, dict[str, str]] = {
     "first_purchase": {"fr": "Premier achat", "en": "First purchase"},
     "frequency": {"fr": "Fréquence", "en": "Frequency"},
     "monetary": {"fr": "Montant total", "en": "Monetary"},
+    "purchase_days": {"fr": "Jours d'achat", "en": "Purchase days"},
     "recency_days": {"fr": "Récence (jours)", "en": "Recency (days)"},
     "typical_gap_days": {"fr": "Écart habituel (jours)", "en": "Typical gap (days)"},
     "expected_gap_days": {"fr": "Écart attendu (jours)", "en": "Expected gap (days)"},
