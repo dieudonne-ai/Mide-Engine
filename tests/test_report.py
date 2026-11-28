@@ -522,3 +522,75 @@ def test_underperforming_alert_cites_each_channel_roi():
     # TV has no channel fact: named without a figure rather than dropped.
     assert underperforming_with_roi(facts) == "Radio (ROI -0.18), SMS (ROI 0.40), TV"
     assert underperforming_with_roi({"underperforming": "Radio"}) == "Radio"
+
+
+def _ranking_findings(churn_at_risk: float, move_gain: float) -> dict:
+    from mide.agent.decision import Finding
+
+    return {
+        "customers": Finding("customers", {"churn": "4 customers"},
+                             {"churn": churn_at_risk, "churn customers": 4}),
+        "marketing": Finding("marketing", {"move Radio": "500 to Email", "best channel": "Email"},
+                             {"move Radio": move_gain}),
+        "insights": Finding("insights", {"anomaly 1": "drop on 2024-12-20: 10 vs 100 expected (-90%)"},
+                            {"anomaly 1": 90.0}),
+        "sales": Finding("sales", {"trend": "up"}),
+    }
+
+
+def test_actions_ranked_by_amount_at_stake_not_fixed_order():
+    from mide.report import _actions
+
+    small_churn = _actions(_ranking_findings(2_344, 285_353), fr=False, last_day=date(2024, 12, 31))
+    assert [a.text for a in small_churn] == [
+        "Reallocate budget from Radio", "Re-engage customers at churn risk",
+        "Investigate the cause of the latest sales anomaly"]
+    assert [a.impact for a in small_churn] == [285_353, 2_344, 90.0]
+    big_churn = _actions(_ranking_findings(900_000, 285_353), fr=False, last_day=date(2024, 12, 31))
+    assert big_churn[0].text == "Re-engage customers at churn risk"
+
+
+def test_unquantified_action_comes_after_quantified_ones():
+    from mide.agent.decision import Finding
+    from mide.report import _actions
+
+    f = {"sales": Finding("sales", {"trend": "up"}),
+         "customers": Finding("customers", {"churn": "4 customers"},
+                              {"churn": 10.0, "churn customers": 4})}
+    assert [a.text for a in _actions(f, fr=False)] == [
+        "Re-engage customers at churn risk", "Track the sales trend and adjust stock"]
+
+
+def test_no_churn_action_without_customer_at_risk():
+    from mide.agent.decision import Finding
+    from mide.report import _actions
+
+    f = {"customers": Finding("customers", {"churn": "0 customers at high risk"},
+                              {"churn": 0.0, "churn customers": 0})}
+    assert _actions(f, fr=False) == []
+
+
+def test_demo_report_puts_budget_move_before_tiny_churn(tables):
+    # Demo data: churn risk is 4 customers (0.3% of revenue), the budget move is worth far more.
+    actions = build_report(tables, "en").actions
+    assert actions[0].text.startswith("Reallocate budget from")
+    assert actions[0].basis == "estimate"
+    impacts = [a.impact for a in actions if a.impact is not None]
+    assert impacts == sorted(impacts, reverse=True)
+
+
+@pytest.mark.parametrize("language, expected", [
+    ("en", "amount at stake: 285,353 (estimate, upper bound)"),
+    ("fr", "montant en jeu : 285 353 (estimation, borne haute)"),
+])
+def test_priority_reason_rendered(language, expected):
+    from mide.report import Action, Report
+
+    report = Report(language, date(2024, 12, 31), kpis={"revenue": "1"},
+                    actions=[Action("Move budget", "move Radio", 285_353, "estimate"),
+                             Action("Track trend", "trend: up")])
+    md = render_markdown(report)
+    assert f"**Move budget** — move Radio — _{expected}_" in md
+    assert "**Track trend** — trend: up\n" in md  # no figure: no priority reason
+    from html import escape
+    assert f"<em>{escape(expected)}</em>" in render_html(report)

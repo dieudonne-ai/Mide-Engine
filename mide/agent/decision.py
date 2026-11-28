@@ -21,6 +21,8 @@ class Finding:
 
     module: str
     facts: dict[str, str] = field(default_factory=dict)
+    # Raw figures behind some facts (same keys), for ranking; never shown to the user.
+    metrics: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -284,7 +286,9 @@ def _customers_finding(df: pd.DataFrame) -> Finding:
     facts["churn"] = (f"{len(churn.high_risk)} customers at high risk{named}, "
                       f"{_money(churn.revenue_at_risk)} past revenue at risk"
                       f"{_churn_scale(churn)}")
-    return Finding("customers", facts)
+    metrics = {"churn": float(churn.revenue_at_risk),
+               "churn customers": float(len(churn.high_risk))}
+    return Finding("customers", facts, metrics)
 
 
 def _attribution_check(channels: pd.DataFrame, sales_df: pd.DataFrame | None) -> str | None:
@@ -311,7 +315,9 @@ def _marketing_finding(df: pd.DataFrame, sales_df: pd.DataFrame | None = None) -
     facts["underperforming"] = ", ".join(plan.underperforming) or "none"
     facts["best channel"] = plan.best_channel
     best_roas = float(channels.loc[plan.best_channel, "roas"])
+    metrics: dict[str, float] = {}
     for m in plan.moves:
+        metrics[f"move {m.from_channel}"] = float(m.estimated_extra_revenue)
         # Linear estimate at the receiving channel's average ROAS: an upper bound,
         # since returns diminish as spend grows. Say so next to the figure.
         facts[f"move {m.from_channel}"] = (
@@ -321,7 +327,7 @@ def _marketing_finding(df: pd.DataFrame, sales_df: pd.DataFrame | None = None) -
     check = _attribution_check(channels, sales_df)
     if check:
         facts["attribution check"] = check
-    return Finding("marketing", facts)
+    return Finding("marketing", facts, metrics)
 
 
 _MAX_ANOMALIES = 5
@@ -340,9 +346,11 @@ def _insights_finding(df: pd.DataFrame) -> Finding:
         "30d growth": growth,
     }
     # Keep the most recent anomalies (detection order is chronological).
+    metrics: dict[str, float] = {}
     for i, a in enumerate(report.anomalies[-_MAX_ANOMALIES:], start=1):
         facts[f"anomaly {i}"] = a.describe()
-    return Finding("insights", facts)
+        metrics[f"anomaly {i}"] = abs(float(a.actual) - float(a.expected))
+    return Finding("insights", facts, metrics)
 
 
 _BUILDERS: dict[str, tuple[str, Callable[[pd.DataFrame, BusinessData], Finding]]] = {
