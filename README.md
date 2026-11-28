@@ -90,6 +90,10 @@ Small pre-trained quantized LLM + RAG + tabular AutoML. We never train an LLM fr
 - LoRA fine-tuning needs a GPU; otherwise RAG is used instead.
 - Scanned PDFs without a text layer are not OCR-ed.
 - Without LLM weights, answers fall back to structured, data-backed text.
+- Report actions are ranked by the amount of revenue at stake, and each one says what kind of
+  figure that is: past revenue (churn), gap to the expected level (anomaly) or an upper-bound
+  estimate (budget move; real returns diminish). These figures are not directly comparable, so
+  treat the order as a guide. Actions without a figure (sales trend) come last.
 
 ### Privacy FAQ
 - **Does data leave my machine?** No. The only network call is the optional, confirmed download of model weights (`mide models pull`).
@@ -146,6 +150,10 @@ Voir le tableau anglais ci-dessus ; `mide --help` et `mide <commande> --help` do
 - L'AutoML vise des tâches tabulaires simples ; la qualité dépend des données.
 - Le fine-tuning LoRA exige un GPU ; sinon le RAG est utilisé.
 - Les PDF scannés sans couche texte ne sont pas reconnus (pas d'OCR).
+- Les actions du rapport sont classées selon le montant en jeu, avec la nature du chiffre :
+  chiffre d'affaires passé (départ de clients), écart à la normale (anomalie) ou estimation
+  haute (réallocation de budget ; les rendements réels décroissent). Ces chiffres ne sont pas
+  strictement comparables : l'ordre est indicatif. Les actions sans chiffre (tendance) viennent en dernier.
 
 ### FAQ confidentialité
 - **Mes données quittent-elles ma machine ?** Non. Seul le téléchargement (confirmé) des poids du modèle utilise le réseau.

@@ -648,3 +648,19 @@ def test_prompt_unknown_language_and_other_keys():
     prompt = build_decision_prompt("q", findings, language="xx")
     assert "[customers] segment Unknown: 1" in prompt
     assert "[customers] churn: 2" in prompt
+
+
+def test_findings_carry_raw_figures_for_ranking(demo_data):
+    import pandas as pd
+
+    from mide.agent.decision import detect_tables, run_modules
+
+    data = detect_tables({"s": pd.read_csv(demo_data["sales"]),
+                          "c": pd.read_csv(demo_data["campaigns"])})
+    found = {f.module: f for f in run_modules(["customers", "marketing", "insights"], data)}
+    assert found["customers"].metrics["churn"] > 0
+    assert found["customers"].metrics["churn customers"] >= 1
+    moves = [k for k in found["marketing"].facts if k.startswith("move ")]
+    assert moves and all(found["marketing"].metrics[k] > 0 for k in moves)
+    anomalies = [k for k in found["insights"].facts if k.startswith("anomaly ")]
+    assert all(found["insights"].metrics[k] >= 0 for k in anomalies)

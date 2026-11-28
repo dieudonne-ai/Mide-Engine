@@ -39,10 +39,37 @@ _T = {
 # Display labels of the business fact keys; the keys stay English for the agent facts.
 @dataclass
 class Action:
-    """A prioritized recommendation with the figures that justify it."""
+    """A prioritized recommendation with the figures that justify it.
+
+    ``impact`` is the amount of revenue at stake (None when the action has no
+    monetary figure); ``basis`` says what kind of figure it is: "observed" (past
+    revenue), "calculated" (gap to the expected level) or "estimate" (upper bound).
+    """
 
     text: str
     evidence: str
+    impact: float | None = None
+    basis: str = ""
+
+    def priority(self, language: str) -> str:
+        """Why the action has its rank, e.g. 'amount at stake: 285,353 (estimate, upper bound)'."""
+        if self.impact is None:
+            return ""
+        lang = language if language in _BASIS else "fr"
+        label, kinds = _BASIS[lang]
+        kind = f" ({kinds[self.basis]})" if self.basis in kinds else ""
+        return f"{label}{fact_sep(lang)}{fact_value(f'{self.impact:,.0f}', lang)}{kind}"
+
+
+# How each action figure was obtained, so an estimate is never read as a sure gain.
+_BASIS = {
+    "fr": ("montant en jeu", {"observed": "chiffre d'affaires passé",
+                              "calculated": "écart à la normale",
+                              "estimate": "estimation, borne haute"}),
+    "en": ("amount at stake", {"observed": "past revenue",
+                               "calculated": "gap to expected",
+                               "estimate": "estimate, upper bound"}),
+}
 
 
 @dataclass
@@ -87,11 +114,23 @@ def underperforming_with_roi(facts: dict[str, str]) -> str:
     return ", ".join(out)
 
 
+def rank_actions(actions: list[Action]) -> list[Action]:
+    """Order actions by amount at stake, largest first.
+
+    Actions without a monetary figure come after the quantified ones, in their
+    original order (a fixed order is not evidence, so it only breaks ties).
+    """
+    quantified = sorted((a for a in actions if a.impact is not None),
+                        key=lambda a: -(a.impact or 0.0))
+    return quantified + [a for a in actions if a.impact is None]
+
+
 def _actions(f: dict[str, Finding], fr: bool, last_day: date | None = None) -> list[Action]:
-    """Rank candidate actions: churn, marketing budget, anomalies, sales trend.
+    """Candidate actions (churn, marketing budget, anomaly, sales trend), ranked by impact.
 
     The anomaly action is only proposed for an anomaly in the recent window (see
     recent_anomaly_alerts), so it never asks to investigate an event the alerts left out.
+    A churn action with no customer at high risk is not proposed: nothing to act on.
     """
     out: list[Action] = []
 
@@ -106,10 +145,11 @@ def _actions(f: dict[str, Finding], fr: bool, last_day: date | None = None) -> l
     sep, ls = fact_sep(lang), list_sep(lang)
 
     cust = f.get("customers")
-    if cust and "churn" in cust.facts:
+    if cust and "churn" in cust.facts and cust.metrics.get("churn customers", 1) > 0:
         out.append(Action(
             "Relancer les clients à risque de départ" if fr else "Re-engage customers at churn risk",
-            f"{label('churn')}{sep}{val(cust.facts['churn'])}"))
+            f"{label('churn')}{sep}{val(cust.facts['churn'])}",
+            cust.metrics.get("churn"), "observed"))
     mkt = f.get("marketing")
     if mkt:
         # The budget action rests on ROAS: carry the attribution caveat with it.
@@ -124,22 +164,25 @@ def _actions(f: dict[str, Finding], fr: bool, last_day: date | None = None) -> l
             sources = _join_names([k[5:] for k, _ in moves], fr)
             detail = (val(moves[0][1]) if len(moves) == 1
                       else ls.join(f"{label(k)}{sep}{val(v)}" for k, v in moves))
+            gains = [mkt.metrics[k] for k, _ in moves if k in mkt.metrics]
             out.append(Action(
                 (f"Réallouer le budget depuis {sources}" if fr
                  else f"Reallocate budget from {sources}"),
-                f"{detail}{ls}{label('best channel')}{sep}{val(mkt.facts.get('best channel', '-'))}{caveat}"))
+                f"{detail}{ls}{label('best channel')}{sep}{val(mkt.facts.get('best channel', '-'))}{caveat}",
+                sum(gains) if len(gains) == len(moves) else None, "estimate"))
         elif "best channel" in mkt.facts:
             out.append(Action(
                 "Renforcer le canal le plus rentable" if fr else "Invest more in the best channel",
                 f"{label('best channel')}{sep}{val(mkt.facts['best channel'])}{caveat}"))
     ins = f.get("insights")
-    anomalies = [v for k, v in ins.facts.items() if k.startswith("anomaly ")] if ins else []
-    anomalies = [a for a in anomalies if _is_recent(a, last_day)]
-    if anomalies:  # chronological order: the last one is the most recent
+    anomalies = [(k, v) for k, v in ins.facts.items() if k.startswith("anomaly ")] if ins else []
+    anomalies = [(k, v) for k, v in anomalies if _is_recent(v, last_day)]
+    if anomalies and ins:  # chronological order: the last one is the most recent
+        key, latest = anomalies[-1]
         out.append(Action(
             "Analyser la cause de l'anomalie de ventes la plus récente" if fr
             else "Investigate the cause of the latest sales anomaly",
-            val(anomalies[-1])))
+            val(latest), ins.metrics.get(key), "calculated"))
     sal = f.get("sales")
     if sal and "trend" in sal.facts:
         # Stock is bought for the coming weeks: cite the 30d forecast next to the past trend,
@@ -150,7 +193,7 @@ def _actions(f: dict[str, Finding], fr: bool, last_day: date | None = None) -> l
             "Surveiller la tendance des ventes et ajuster les stocks" if fr
             else "Track the sales trend and adjust stock",
             f"{label('trend')}{sep}{val(sal.facts['trend'])}{outlook}"))
-    return out[:_ACTION_LIMIT]
+    return rank_actions(out)[:_ACTION_LIMIT]
 
 
 def _last_sale_day(data: BusinessData) -> date | None:
@@ -272,7 +315,8 @@ def render_markdown(report: Report) -> str:
     lines += ["", f"## {t['alerts']}", ""] + ([f"- {a}" for a in report.alerts] or [t["none"]])
     lines += ["", f"## {t['actions']}", ""]
     for i, a in enumerate(report.actions, start=1):
-        lines.append(f"{i}. **{a.text}** — {a.evidence}")
+        why = a.priority(report.language)
+        lines.append(f"{i}. **{a.text}** — {a.evidence}" + (f" — _{why}_" if why else ""))
     return "\n".join(lines) + "\n"
 
 
@@ -305,7 +349,9 @@ def render_html(report: Report) -> str:
             f"<h2>{e(t['forecast'])}</h2>", facts(report.forecasts),
             f"<h2>{e(t['alerts'])}</h2>", ul([e(a) for a in report.alerts]),
             f"<h2>{e(t['actions'])}</h2>",
-            ul([f"<b>{e(a.text)}</b> — {e(a.evidence)}" for a in report.actions], "ol"),
+            ul([f"<b>{e(a.text)}</b> — {e(a.evidence)}"
+                + (f" — <em>{e(a.priority(report.language))}</em>" if a.impact is not None else "")
+                for a in report.actions], "ol"),
         ]
     return (f"<!doctype html><html lang=\"{report.language}\"><head><meta charset=\"utf-8\">"
             f"{_HTML_VIEWPORT}<style>{_HTML_STYLE}</style>"
