@@ -10,7 +10,16 @@
 _(L'agent écrit ici les blocages et décisions à prendre. Dieudonné répond directement sous chaque question.)_
 
 - Roadmap complete (2026-11-15): which backlog item should come next (Google Sheets/Odoo/QuickBooks connectors, local FastAPI REST API, desktop app, Swahili, multi-user)? Until then, scheduled runs only do maintenance.
-- Report ranking (2026-11-20) — **implemented 2026-11-28, please confirm.** The scheduled-agent brief now says "do not use fixed category ordering as a substitute for evidence-based prioritisation", so actions are now ranked by amount at stake (see the 2026-11-28 entry). Open point: the three figures are of different kinds (past revenue at risk, gap to expected, upper-bound estimate of a budget move). Should an upper-bound estimate be discounted (e.g. ×0.5, or divided by the attribution-check multiplier) before it is compared with observed revenue? Currently it is not discounted, only labelled "estimate, upper bound".
+- Report ranking (2026-11-20) — **implemented 2026-11-28 (PR #158). Ranking confirmed by Dieudonné on 2026-11-28. Discount rule decided, not implemented yet. Next maintenance run should implement it:**
+  - *Dieudonné's position:* discount the upper-bound budget estimate before comparing it with past revenue.
+  - *Agent's suggestion:* don't use a single arbitrary number. Tie the discount to what the data shows, and keep showing the raw upper bound so nothing is hidden.
+  - **Decision (combines both):** rank the budget action on a *prudent figure*: `upper bound × estimate_discount ÷ attribution multiplier`.
+    1. `estimate_discount` accounts for diminishing returns. Default `0.5`, set in `config/default.yaml` (e.g. `report.estimate_discount`), must be in (0, 1], with validation.
+    2. Divide by the attribution multiplier only when the attribution check fires (channels claim more than total sales, multiplier > 1). Otherwise divide by 1.
+    3. Observed figures (churn) and calculated figures (anomaly) are never discounted.
+    4. The report shows both figures and why, e.g. EN "amount at stake: 141,534 (prudent estimate; upper bound 554,814, ×0.5 for diminishing returns, ÷1.96 for double-counted attribution)", FR "montant en jeu : 141 534 (estimation prudente ; borne haute 554 814, ×0,5 rendements décroissants, ÷1,96 attribution comptée plusieurs fois)".
+    5. Tests: discount applied; multiplier used only when > 1; config validation; FR/EN rendering; demo order unchanged (budget 141,534 is still above churn 2,344). Update README Limits / Limites.
+  - Demo figures used above (seed 42): upper bound 554,814, attribution multiplier 1.96, churn 2,344.
 - W4-06: Docker daemon unavailable in the agent sandbox, so `docker build` was not verified. Could you run `docker build -t mide-engine . && docker run --rm mide-engine demo` and confirm?
 
 ---
