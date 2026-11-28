@@ -10,6 +10,7 @@
 _(L'agent écrit ici les blocages et décisions à prendre. Dieudonné répond directement sous chaque question.)_
 
 - Roadmap complete (2026-11-15): which backlog item should come next (Google Sheets/Odoo/QuickBooks connectors, local FastAPI REST API, desktop app, Swahili, multi-user)? Until then, scheduled runs only do maintenance.
+  - **Réponse de Dieudonné (2026-11-28) :** option 2, the local REST API. → Added to ROADMAP.md as "Phase 2 — API REST locale" (API-01 to API-05). Scheduled runs now take the first unchecked task, starting with API-01. Closed.
 - Report ranking (2026-11-20) — **implemented 2026-11-28, please confirm.** The scheduled-agent brief now says "do not use fixed category ordering as a substitute for evidence-based prioritisation", so actions are now ranked by amount at stake (see the 2026-11-28 entry). Open point: the three figures are of different kinds (past revenue at risk, gap to expected, upper-bound estimate of a budget move). Should an upper-bound estimate be discounted (e.g. ×0.5, or divided by the attribution-check multiplier) before it is compared with observed revenue? Currently it is not discounted, only labelled "estimate, upper bound".
   - **Réponse de Dieudonné (2026-11-28) :** the current ranking is good, keep it. No discount on the budget estimate. → Closed.
 - W4-06: Docker daemon unavailable in the agent sandbox, so `docker build` was not verified. Could you run `docker build -t mide-engine . && docker run --rm mide-engine demo` and confirm?
