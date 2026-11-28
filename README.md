@@ -94,6 +94,9 @@ Small pre-trained quantized LLM + RAG + tabular AutoML. We never train an LLM fr
   figure that is: past revenue (churn), gap to the expected level (anomaly) or an upper-bound
   estimate (budget move; real returns diminish). These figures are not directly comparable, so
   treat the order as a guide. Actions without a figure (sales trend) come last.
+- Churn risk compares each customer's silence with their own buying rhythm, measured between
+  distinct purchase days (several orders on one day count as one visit). Customers who bought on
+  a single day get the median rhythm of all customers, so their score is less reliable.
 
 ### Privacy FAQ
 - **Does data leave my machine?** No. The only network call is the optional, confirmed download of model weights (`mide models pull`).
@@ -154,6 +157,9 @@ Voir le tableau anglais ci-dessus ; `mide --help` et `mide <commande> --help` do
   chiffre d'affaires passé (départ de clients), écart à la normale (anomalie) ou estimation
   haute (réallocation de budget ; les rendements réels décroissent). Ces chiffres ne sont pas
   strictement comparables : l'ordre est indicatif. Les actions sans chiffre (tendance) viennent en dernier.
+- Le risque de départ compare le silence d'un client à son propre rythme d'achat, mesuré entre
+  jours d'achat distincts (plusieurs commandes le même jour = une seule visite). Les clients qui
+  n'ont acheté qu'un seul jour reçoivent le rythme médian de tous les clients : leur score est moins fiable.
 
 ### FAQ confidentialité
 - **Mes données quittent-elles ma machine ?** Non. Seul le téléchargement (confirmé) des poids du modèle utilise le réseau.

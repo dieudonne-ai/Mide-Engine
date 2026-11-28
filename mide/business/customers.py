@@ -80,11 +80,15 @@ def customer_table(df: pd.DataFrame, customer_col: str = "customer_id",
         "first_purchase": grouped["date"].min(),
         "frequency": grouped["order"].nunique(),
         "monetary": grouped["amount"].sum(),
+        "purchase_days": grouped["date"].nunique(),
     })
     table["recency_days"] = (ref - table["last_purchase"]).dt.days.clip(lower=0)
     span = (table["last_purchase"] - table["first_purchase"]).dt.days
-    table["typical_gap_days"] = np.where(table["frequency"] > 1,
-                                         span / (table["frequency"] - 1).clip(lower=1),
+    # The rhythm is measured between distinct purchase days: several orders on the same
+    # day are one visit, not a gap of 0 days (which would flag the customer as churning
+    # after a few days of normal silence).
+    table["typical_gap_days"] = np.where(table["purchase_days"] > 1,
+                                         span / (table["purchase_days"] - 1).clip(lower=1),
                                          np.nan)
     return table.sort_index()
 
@@ -125,8 +129,8 @@ class ChurnReport:
 def churn_risk(df: pd.DataFrame, **kwargs) -> ChurnReport:
     """Score churn risk in [0, 1] from silence relative to each customer's own rhythm.
 
-    ratio = days since last purchase / typical gap between purchases (population
-    median for customers with a single order); risk = 1 - 0.5 ** (ratio / 3), so
+    ratio = days since last purchase / typical gap between distinct purchase days
+    (population median for customers who bought on a single day only); risk = 1 - 0.5 ** (ratio / 3), so
     3 typical gaps of silence = 50% risk.
     """
     table = customer_table(df, **kwargs)
