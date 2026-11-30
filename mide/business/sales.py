@@ -146,12 +146,18 @@ class Trend:
 
 def sales_trend(df: pd.DataFrame, date_col: str = "date",
                 amount_col: str = "amount") -> Trend:
-    """Monthly totals, last-3-months vs previous-3-months growth and YoY growth."""
+    """Monthly totals, last-3-months vs previous-3-months growth and YoY growth.
+
+    Only complete months are kept: a partial last month would look like a drop, and a
+    partial first month (data starting mid-month) would shrink the oldest comparison
+    window and overstate growth.
+    """
     daily = daily_series(df, date_col, amount_col)
     monthly = daily.resample("MS").sum()
-    # Ignore a partial last month so it does not look like a drop.
     if len(daily) and daily.index[-1] != daily.index[-1] + pd.offsets.MonthEnd(0):
         monthly = monthly.iloc[:-1]
+    if len(daily) and daily.index[0].day != 1:
+        monthly = monthly.iloc[1:]
     last_3m = None
     if len(monthly) >= 6:
         recent, before = monthly.iloc[-3:].sum(), monthly.iloc[-6:-3].sum()
