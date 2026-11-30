@@ -73,6 +73,32 @@ def test_trend_is_growing(sales):
     assert trend.yoy_growth_pct is not None and trend.yoy_growth_pct > 5
 
 
+def test_trend_skips_partial_first_month():
+    # Flat sales starting on Jan 20: January is partial and must not count as a weak
+    # month, otherwise flat sales read as +26 % "up".
+    days = pd.date_range("2024-01-20", "2024-07-31", freq="D")
+    trend = sales_trend(pd.DataFrame({"date": days, "amount": 100.0}))
+    assert trend.monthly.index[0] == pd.Timestamp("2024-02-01")
+    assert trend.last_3m_growth_pct is not None and abs(trend.last_3m_growth_pct) < 3
+    assert trend.direction == "flat"
+
+
+def test_trend_abstains_when_partial_first_month_leaves_too_few_months():
+    # Jan 20 -> Jun 30 holds only 5 complete months: no 3-month comparison is possible.
+    days = pd.date_range("2024-01-20", "2024-06-30", freq="D")
+    trend = sales_trend(pd.DataFrame({"date": days, "amount": 100.0}))
+    assert len(trend.monthly) == 5
+    assert trend.last_3m_growth_pct is None
+    assert trend.direction == "flat"
+
+
+def test_trend_keeps_first_month_starting_on_the_first():
+    days = pd.date_range("2024-01-01", "2024-06-30", freq="D")
+    trend = sales_trend(pd.DataFrame({"date": days, "amount": 100.0}))
+    assert len(trend.monthly) == 6
+    assert trend.last_3m_growth_pct is not None
+
+
 def test_detects_generated_seasonality(sales):
     seas = detect_seasonality(sales)
     assert seas.has_yearly_seasonality

@@ -97,6 +97,9 @@ Small pre-trained quantized LLM + RAG + tabular AutoML. We never train an LLM fr
 - Churn risk compares each customer's silence with their own buying rhythm, measured between
   distinct purchase days (several orders on one day count as one visit). Customers who bought on
   a single day get the median rhythm of all customers, so their score is less reliable.
+- Sales trends compare complete calendar months only. If your data starts or stops in the
+  middle of a month, that month is left out of the growth figures (it would look like a
+  drop or a rise that did not happen). With fewer than 6 complete months, no 3-month growth is shown.
 
 ### Privacy FAQ
 - **Does data leave my machine?** No. The only network call is the optional, confirmed download of model weights (`mide models pull`).
@@ -160,6 +163,9 @@ Voir le tableau anglais ci-dessus ; `mide --help` et `mide <commande> --help` do
 - Le risque de départ compare le silence d'un client à son propre rythme d'achat, mesuré entre
   jours d'achat distincts (plusieurs commandes le même jour = une seule visite). Les clients qui
   n'ont acheté qu'un seul jour reçoivent le rythme médian de tous les clients : leur score est moins fiable.
+- Les tendances de ventes ne comparent que des mois complets. Si vos données commencent ou
+  s'arrêtent en milieu de mois, ce mois est exclu des taux de croissance (il ferait croire à une
+  baisse ou une hausse inexistante). Avec moins de 6 mois complets, aucune croissance sur 3 mois n'est affichée.
 
 ### FAQ confidentialité
 - **Mes données quittent-elles ma machine ?** Non. Seul le téléchargement (confirmé) des poids du modèle utilise le réseau.
