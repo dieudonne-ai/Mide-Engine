@@ -196,10 +196,46 @@
 
 ---
 
+## Phase 2 — API REST locale (validée par Dieudonné le 2026-11-28)
+
+> Objectif : permettre à d'autres logiciels (ex. Baryon) d'utiliser MIDE sur la même machine.
+> Règles : FastAPI en extra optionnel `[api]` ; écoute sur `127.0.0.1` uniquement par défaut ;
+> mêmes règles de consentement, lecture seule et local-first que la CLI ; aucune nouvelle
+> logique métier dans l'API (elle appelle les modules existants).
+
+- [ ] **API-01 — Squelette de l'API**
+  - `mide/api/app.py` (FastAPI), extra `[api]` (`fastapi`, `uvicorn`), commande `mide api`
+    (`--host` défaut `127.0.0.1`, `--port`).
+  - Endpoints en lecture : `GET /health`, `GET /hardware` (profil détecté), `GET /sources`.
+  - ✅ Critères : tests avec `TestClient` ; `mide api` refuse de démarrer si l'extra n'est pas
+    installé, avec un message clair FR/EN ; aucun endpoint n'ajoute ni ne lit de source non autorisée.
+
+- [ ] **API-02 — Sécurité de l'API**
+  - Jeton d'accès local (généré dans `~/.mide/`, jamais loggé) exigé sur tous les endpoints sauf `/health`.
+  - Avertissement explicite si `--host` n'est pas une adresse locale.
+  - ✅ Critères : tests 401 sans jeton / mauvais jeton ; test bloquant le réseau sortant pendant les appels.
+
+- [ ] **API-03 — Questions et recommandations**
+  - `POST /ask` (question, langue, source optionnelle) → réponse + sources citées + faits chiffrés.
+  - `GET /insights` → KPIs, alertes et actions classées, avec la nature de chaque chiffre
+    (observé, calculé, prédiction, estimation).
+  - ✅ Critères : mêmes résultats que `mide ask` / `mide report` sur le jeu de démo ; fonctionne sans LLM (repli texte).
+
+- [ ] **API-04 — Rapport et prédictions**
+  - `GET /report?format=md|html`, `GET /models` (modèles entraînés et métriques),
+    `POST /predict/{model}` (lignes en JSON → prédictions).
+  - ✅ Critères : erreurs claires (modèle inconnu, colonnes manquantes) en 4xx ; tests.
+
+- [ ] **API-05 — Documentation de l'API**
+  - Section README (FR + EN) : démarrage, jeton, exemples `curl`, limites ; schéma OpenAPI servi en local.
+  - ✅ Critères : un développeur peut appeler `/ask` en suivant le README.
+
+---
+
 ## Backlog (après le mois, ne pas commencer sans validation)
 
 - Connecteurs Google Sheets / Odoo / QuickBooks
-- API REST locale (FastAPI) pour intégration dans d'autres logiciels (ex. Baryon)
+- ~~API REST locale (FastAPI)~~ → déplacée en Phase 2 ci-dessus
 - Version desktop (Tauri/Electron)
 - Support du swahili
 - Multi-utilisateurs et rôles
